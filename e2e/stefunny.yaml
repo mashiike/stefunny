@@ -22,14 +22,22 @@ tfstate:
 
 trigger:
   schedule:
+    # Fields that AWS fills in with defaults are written out, as `stefunny init` does,
+    # so that `stefunny diff` shows no changes right after a deploy.
     - name: stefunny-e2e-hourly
+      group_name: default
+      action_after_completion: NONE
       schedule_expression: rate(1 hour)
       schedule_expression_timezone: Asia/Tokyo
       flexible_time_window:
         mode: "OFF"
       target:
         role_arn: "{{ tfstate `aws_iam_role.scheduler.arn` }}"
+        retry_policy:
+          maximum_event_age_in_seconds: 86400
+          maximum_retry_attempts: 185
   event:
     - name: stefunny-e2e-daily
+      event_bus_name: default
       schedule_expression: rate(1 day)
       role_arn: "{{ tfstate `aws_iam_role.event_bridge.arn` }}"
