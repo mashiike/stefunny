@@ -25,6 +25,8 @@ trigger:
     - name: stefunny-e2e-hourly
       schedule_expression: rate(1 hour)
       schedule_expression_timezone: Asia/Tokyo
+      flexible_time_window:
+        mode: "OFF"
       target:
         role_arn: "{{ tfstate `aws_iam_role.scheduler.arn` }}"
   event:
