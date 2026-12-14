@@ -32,6 +32,9 @@ account=$(aws sts get-caller-identity --query Account --output text)
 [[ $account == "000000000000" ]] || fail "caller identity account is $account, not the emulator's 000000000000"
 
 export E2E_TFSTATE_BUCKET=stefunny-e2e-tfstate
+# tfstate-lookup finds an S3 bucket's region with an unsigned HeadBucket, which AWS Emulator rejects
+# without the X-Amz-Bucket-Region header that S3 returns. Its custom S3 endpoint setting skips that lookup.
+export AWS_ENDPOINT_URL_S3="$AWS_ENDPOINT_URL"
 
 log "Set up IAM roles, log group and a terraform.tfstate on S3"
 trust_policy() {
