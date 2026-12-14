@@ -32,7 +32,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          go-version: "1.26"
 
       - name: Install Task
         run: go install "github.com/go-task/task/v3/cmd/task@${TASK_VERSION}"
@@ -43,9 +43,12 @@ jobs:
           curl -fsSLo aws-emulator.deb "$AWS_EMULATOR_PACKAGE_URL"
           curl -fsSLo aws-emulator.deb.sig "$AWS_EMULATOR_PACKAGE_URL.sig"
           curl -fsSLo aws-publishing.asc https://downloads.aws.com/keys/gpg/current.asc
-          export GNUPGHOME="$(mktemp -d)"
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
           gpg --batch --import aws-publishing.asc
-          gpg --batch --with-colons --fingerprint ssm-publishing@amazon.com | grep -q "^fpr:::::::::${AWS_EMULATOR_KEY_FINGERPRINT}:"
+          # The imported key must have exactly the fingerprint that the AWS Emulator user guide publishes.
+          fingerprints=$(gpg --batch --with-colons --fingerprint ssm-publishing@amazon.com | awk -F: '$1 == "fpr" { print $10 }')
+          grep -qx "$AWS_EMULATOR_KEY_FINGERPRINT" <<< "$fingerprints"
           gpg --batch --verify aws-emulator.deb.sig aws-emulator.deb
           sudo apt-get install -y ./aws-emulator.deb
           aws-emulator --version
