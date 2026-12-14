@@ -42,10 +42,26 @@ trust_policy() {
 }
 sfn_role=$(aws iam create-role --role-name stefunny-e2e-sfn \
   --assume-role-policy-document "$(trust_policy states.amazonaws.com)" --query Role.Arn --output text)
+# Step Functions checks that the role may deliver logs, as on AWS.
+aws iam put-role-policy --role-name stefunny-e2e-sfn --policy-name logs-delivery --policy-document '{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": [
+      "logs:CreateLogDelivery", "logs:GetLogDelivery", "logs:UpdateLogDelivery", "logs:DeleteLogDelivery",
+      "logs:ListLogDeliveries", "logs:PutResourcePolicy", "logs:DescribeResourcePolicies", "logs:DescribeLogGroups"
+    ],
+    "Resource": "*"
+  }]
+}'
 scheduler_role=$(aws iam create-role --role-name stefunny-e2e-scheduler \
   --assume-role-policy-document "$(trust_policy scheduler.amazonaws.com)" --query Role.Arn --output text)
 events_role=$(aws iam create-role --role-name stefunny-e2e-events \
   --assume-role-policy-document "$(trust_policy events.amazonaws.com)" --query Role.Arn --output text)
+for role in stefunny-e2e-scheduler stefunny-e2e-events; do
+  aws iam put-role-policy --role-name "$role" --policy-name start-execution --policy-document \
+    '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"states:StartExecution","Resource":"*"}]}'
+done
 aws logs create-log-group --log-group-name /stefunny/e2e
 log_group=$(aws logs describe-log-groups --log-group-name-prefix /stefunny/e2e \
   --query 'logGroups[0].arn' --output text)
