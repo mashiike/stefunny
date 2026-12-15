@@ -1,0 +1,43 @@
+# End-to-end test config, deployed to AWS Emulator by e2e/run.sh.
+# Role and log group ARNs come from a terraform.tfstate that run.sh uploads to the emulator's S3.
+required_version: ">v0.0.0"
+
+state_machine:
+  name: stefunny-e2e
+  definition: hello.asl.jsonnet
+  role_arn: "{{ tfstate `aws_iam_role.state_machine.arn` }}"
+  type: STANDARD
+  logging_configuration:
+    level: ALL
+    include_execution_data: true
+    destinations:
+      - cloudwatch_logs_log_group:
+          log_group_arn: "{{ tfstate `aws_cloudwatch_log_group.state_machine.arn` }}:*"
+  tags:
+    - key: Env
+      value: e2e
+
+tfstate:
+  - location: "s3://{{ must_env `E2E_TFSTATE_BUCKET` }}/terraform.tfstate"
+
+trigger:
+  schedule:
+    # Fields that AWS fills in with defaults are written out, as `stefunny init` does,
+    # so that `stefunny diff` shows no changes right after a deploy.
+    - name: stefunny-e2e-hourly
+      group_name: default
+      action_after_completion: NONE
+      schedule_expression: rate(1 hour)
+      schedule_expression_timezone: Asia/Tokyo
+      flexible_time_window:
+        mode: "OFF"
+      target:
+        role_arn: "{{ tfstate `aws_iam_role.scheduler.arn` }}"
+        retry_policy:
+          maximum_event_age_in_seconds: 86400
+          maximum_retry_attempts: 185
+  event:
+    - name: stefunny-e2e-daily
+      event_bus_name: default
+      schedule_expression: rate(1 day)
+      role_arn: "{{ tfstate `aws_iam_role.event_bridge.arn` }}"
