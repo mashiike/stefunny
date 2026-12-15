@@ -1,5 +1,10 @@
 # Changelog
 
+## [v0.11.2](https://github.com/mashiike/stefunny/compare/v0.11.1...v0.11.2) - 2026-12-15
+
+- ci(e2e): run end-to-end tests against AWS Emulator by @mashiike in https://github.com/mashiike/stefunny/pull/395
+- fix(deps): bump golang.org/x/net to v0.64.0 and run govulncheck on the latest Go patch by @mashiike in https://github.com/mashiike/stefunny/pull/400
+
 ## [v0.11.1](https://github.com/mashiike/stefunny/compare/v0.11.0...v0.11.1) - 2026-12-02
 
 - chore(deps): bump the aws-sdk-go-v2 group across 1 directory with 6 updates by @dependabot[bot] in https://github.com/mashiike/stefunny/pull/367
