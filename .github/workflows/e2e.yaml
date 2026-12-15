@@ -1,0 +1,62 @@
+name: E2E
+on:
+  push:
+    branches:
+      - master
+      - main
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+permissions:
+  contents: read
+
+env:
+  TASK_VERSION: v3.54.0
+  # Packages on downloads.aws.com, see https://docs.aws.amazon.com/emulator/latest/userguide/versioning.html
+  AWS_EMULATOR_PACKAGE_URL: https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest/aws-emulator_amd64.deb
+  # Fingerprint of the AWS key that signs the packages, from the AWS Emulator user guide
+  AWS_EMULATOR_KEY_FINGERPRINT: 98BCF336A3BE53B734E967C52E5BF49BD940F624
+
+jobs:
+  e2e:
+    name: E2E (AWS Emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code into the Go module directory
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.26"
+
+      - name: Install Task
+        run: go install "github.com/go-task/task/v3/cmd/task@${TASK_VERSION}"
+
+      - name: Install AWS Emulator
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSLo aws-emulator.deb "$AWS_EMULATOR_PACKAGE_URL"
+          curl -fsSLo aws-emulator.deb.sig "$AWS_EMULATOR_PACKAGE_URL.sig"
+          curl -fsSLo aws-publishing.asc https://downloads.aws.com/keys/gpg/current.asc
+          GNUPGHOME="$(mktemp -d)"
+          export GNUPGHOME
+          gpg --batch --import aws-publishing.asc
+          # The imported key must have exactly the fingerprint that the AWS Emulator user guide publishes.
+          fingerprints=$(gpg --batch --with-colons --fingerprint ssm-publishing@amazon.com | awk -F: '$1 == "fpr" { print $10 }')
+          grep -qx "$AWS_EMULATOR_KEY_FINGERPRINT" <<< "$fingerprints"
+          gpg --batch --verify aws-emulator.deb.sig aws-emulator.deb
+          sudo apt-get install -y ./aws-emulator.deb
+          aws-emulator --version
+          aws --version
+
+      - name: Run E2E tests
+        run: task e2e
+
+      - name: Show AWS Emulator log
+        if: failure()
+        run: cat /tmp/aws-emulator-9297.log || true
